@@ -1,0 +1,50 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements-dev.txt
+      - run: ruff check . && ruff format --check .
+      - run: pytest -q
+
+  semantic-search:
+    name: Semantic search (pgvector + embeddings)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: insights
+          POSTGRES_PASSWORD: insights
+          POSTGRES_DB: calls
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U insights -d calls"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://insights:insights@localhost:5432/calls
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Enrich and index 400 calls
+        run: python -m call_insights.pipeline --enricher keyword --embedder fastembed --store pgvector
+      - name: Paraphrased queries find the right calls
+        run: python -m scripts.semantic_check

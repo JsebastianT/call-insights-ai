@@ -1,0 +1,8 @@
+pydantic>=2.6,<3
+numpy>=1.26
+anthropic>=0.40
+fastembed>=0.4
+psycopg2-binary>=2.9,<3
+pgvector>=0.3
+fastapi>=0.110
+uvicorn>=0.29
